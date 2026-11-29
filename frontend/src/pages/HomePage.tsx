@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { API_BASE_URL } from "../config";
 
 type Banner = {
   title: string;
@@ -52,10 +53,10 @@ function HomePage() {
           dealsResponse,
           productsResponse,
         ] = await Promise.all([
-          fetch("http://localhost:8000/api/home-banner.php"),
-          fetch("http://localhost:8000/api/best-sellers.php"),
-          fetch("http://localhost:8000/api/deals.php"),
-          fetch("http://localhost:8000/api/products.php"),
+          fetch(`${API_BASE_URL}/api/home-banner.php`),
+          fetch(`${API_BASE_URL}/api/best-sellers.php`),
+          fetch(`${API_BASE_URL}/api/deals.php`),
+          fetch(`${API_BASE_URL}/api/products.php`),
         ]);
 
         if (
@@ -85,9 +86,7 @@ function HomePage() {
                   row.price !== null &&
                   Number(row.stock ?? 0) > 0
               )
-              .sort(
-                (a, b) => Number(a.price) - Number(b.price)
-              );
+              .sort((a, b) => Number(a.price) - Number(b.price));
 
             return {
               title: product.title,

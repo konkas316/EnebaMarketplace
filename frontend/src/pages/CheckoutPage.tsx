@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { CartItem } from "../App";
+import { API_BASE_URL } from "../config";
 
 type CheckoutPageProps = {
   cartItems: CartItem[];
@@ -52,7 +53,7 @@ function CheckoutPage({ cartItems, clearCart }: CheckoutPageProps) {
       const user = JSON.parse(savedUser);
 
       const response = await fetch(
-        "http://localhost:8000/api/checkout.php",
+        `${API_BASE_URL}/api/checkout.php`,
         {
           method: "POST",
           headers: {

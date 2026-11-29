@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../config";
 
 function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -18,7 +19,7 @@ function RegisterPage() {
 
     try {
       const response = await fetch(
-        "http://localhost:8000/api/register.php",
+        `${API_BASE_URL}/api/register.php`,
         {
           method: "POST",
           headers: {

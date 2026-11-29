@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { API_BASE_URL } from "../config";
 
 type ApiProductRow = {
   id: string;
@@ -51,7 +52,7 @@ function StorePage() {
         setError("");
 
         const response = await fetch(
-          "http://localhost:8000/api/products.php"
+          `${API_BASE_URL}/api/products.php`
         );
 
         if (!response.ok) {
@@ -115,9 +116,9 @@ function StorePage() {
 
   const regions = Array.from(
     new Set(
-      games.flatMap((game) =>
-        game.offers.map((offer) => offer.region)
-      ).filter(Boolean)
+      games
+        .flatMap((game) => game.offers.map((offer) => offer.region))
+        .filter(Boolean)
     )
   ).sort();
 

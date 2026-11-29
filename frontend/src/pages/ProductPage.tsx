@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { API_BASE_URL } from "../config";
 
 type ProductPageProps = {
   addToCart: (game: string, seller?: string, price?: string) => void;
@@ -55,7 +56,7 @@ function ProductPage({ addToCart }: ProductPageProps) {
         setProduct(null);
 
         const response = await fetch(
-          "http://localhost:8000/api/products.php"
+          `${API_BASE_URL}/api/products.php`
         );
 
         if (!response.ok) {
@@ -217,8 +218,6 @@ function ProductPage({ addToCart }: ProductPageProps) {
       ) : (
         <p>No offers currently available.</p>
       )}
-
-         
     </div>
   );
 }

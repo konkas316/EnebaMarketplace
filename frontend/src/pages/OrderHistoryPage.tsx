@@ -1,8 +1,10 @@
 
 
+
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import type { User } from "../App";
+import { API_BASE_URL } from "../config";
 
 type OrderItem = {
   title: string;
@@ -39,7 +41,7 @@ function OrderHistoryPage({ user }: OrderHistoryPageProps) {
     async function fetchOrders() {
       try {
         const response = await fetch(
-          "http://localhost:8000/api/order-history.php",
+          `${API_BASE_URL}/api/order-history.php`,
           {
             method: "POST",
             headers: {
@@ -141,7 +143,6 @@ function OrderHistoryPage({ user }: OrderHistoryPageProps) {
 
                 <div style={{ textAlign: "right" }}>
                   <strong>{order.total.toFixed(2)}€</strong>
-                  
                 </div>
               </div>
 
