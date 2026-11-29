@@ -2,14 +2,8 @@
 <?php
 
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
 
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-    exit;
-}
-
+require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
 $data = json_decode(file_get_contents("php://input"), true);
@@ -24,12 +18,12 @@ if (!$email || !$password) {
 }
 
 try {
-    $sql = "SELECT id, username, email, password_hash FROM dbo.users WHERE email = :email";
+    $sql = "SELECT id, username, email, password_hash FROM users WHERE email = :email";
 
     $stmt = $connection->prepare($sql);
     $stmt->execute([":email" => $email]);
 
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+    $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user["password_hash"])) {
         http_response_code(401);
@@ -47,6 +41,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
+    error_log("Login error: " . $e->getMessage());
     http_response_code(500);
     echo json_encode(["message" => "Login failed"]);
 }
