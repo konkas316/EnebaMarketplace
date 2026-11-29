@@ -1,6 +1,5 @@
 
 <?php
-
 header("Content-Type: application/json");
 
 require_once __DIR__ . '/../../config/cors.php';
@@ -10,4 +9,5 @@ echo json_encode([
     "subtitle" => "Great games at great prices.",
     "button" => "Explore Store"
 ]);
+
 
