@@ -2,14 +2,8 @@
 <?php
 
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
 
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-    exit;
-}
-
+require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
 $data = json_decode(file_get_contents("php://input"), true);
@@ -37,13 +31,14 @@ try {
 
     foreach ($items as $item) {
         $sql = "
-            SELECT TOP 1 o.id, o.price, p.title, s.name AS seller
-            FROM dbo.offers o
-            INNER JOIN dbo.products p ON o.product_id = p.id
-            INNER JOIN dbo.sellers s ON o.seller_id = s.id
+            SELECT o.id, o.price, p.title, s.name AS seller
+            FROM offers o
+            INNER JOIN products p ON o.product_id = p.id
+            INNER JOIN sellers s ON o.seller_id = s.id
             WHERE p.title = :title
               AND s.name = :seller
               AND o.stock > 0
+            LIMIT 1
         ";
 
         $stmt = $connection->prepare($sql);
@@ -52,7 +47,7 @@ try {
             ":seller" => $item["seller"]
         ]);
 
-        $offer = $stmt->fetch(PDO::FETCH_ASSOC);
+        $offer = $stmt->fetch();
 
         if (!$offer) {
             throw new Exception("Product offer not found");
@@ -64,14 +59,15 @@ try {
             "offer_id" => $offer["id"],
             "title" => $offer["title"],
             "seller" => $offer["seller"],
-            "price" => $offer["price"],
+            "price" => (float)$offer["price"],
             "key" => generateKey()
         ];
     }
 
     $stmt = $connection->prepare("
-        INSERT INTO dbo.orders (user_id, total_amount)
+        INSERT INTO orders (user_id, total_amount)
         VALUES (:user_id, :total)
+        RETURNING id
     ");
 
     $stmt->execute([
@@ -79,11 +75,11 @@ try {
         ":total" => $total
     ]);
 
-    $orderId = $connection->lastInsertId();
+    $orderId = $stmt->fetchColumn();
 
     foreach ($purchasedItems as $item) {
         $stmt = $connection->prepare("
-            INSERT INTO dbo.order_items
+            INSERT INTO order_items
             (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
             VALUES
             (:order_id, :offer_id, :title, :seller, :price, :digital_key)
@@ -103,7 +99,7 @@ try {
 
     echo json_encode([
         "message" => "Order completed successfully",
-        "order_id" => $orderId,
+        "order_id" => (int)$orderId,
         "items" => $purchasedItems,
         "total" => $total
     ]);
@@ -113,6 +109,8 @@ try {
         $connection->rollBack();
     }
 
+    error_log("Checkout error: " . $e->getMessage());
+
     http_response_code(400);
-    echo json_encode(["message" => $e->getMessage()]);
+    echo json_encode(["message" => "Could not complete the order"]);
 }

@@ -2,8 +2,8 @@
 <?php
 
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
 
+require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
 try {
@@ -21,22 +21,23 @@ try {
             o.price,
             o.region,
             o.stock
-        FROM dbo.products p
-        LEFT JOIN dbo.offers o ON p.id = o.product_id
-        LEFT JOIN dbo.sellers s ON o.seller_id = s.id
+        FROM products p
+        LEFT JOIN offers o ON p.id = o.product_id
+        LEFT JOIN sellers s ON o.seller_id = s.id
         ORDER BY p.id, o.price
     ";
 
     $stmt = $connection->query($sql);
 
-    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $results = $stmt->fetchAll();
 
     echo json_encode($results);
 
 } catch (PDOException $e) {
+    error_log("Products error: " . $e->getMessage());
     http_response_code(500);
 
     echo json_encode([
-        "error" => $e->getMessage()
+        "error" => "Could not load products"
     ]);
 }

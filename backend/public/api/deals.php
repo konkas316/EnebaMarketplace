@@ -1,30 +1,33 @@
 
+
 <?php
 
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
 
+require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
 try {
     $sql = "
-        SELECT TOP 3
+        SELECT
             p.id,
             p.title,
             p.slug,
             MIN(o.price) AS price
-        FROM dbo.products p
-        INNER JOIN dbo.offers o ON p.id = o.product_id
+        FROM products p
+        INNER JOIN offers o ON p.id = o.product_id
         WHERE o.stock > 0
         GROUP BY p.id, p.title, p.slug
         ORDER BY MIN(o.price) ASC
+        LIMIT 3
     ";
 
     $stmt = $connection->query($sql);
 
-    echo json_encode($stmt->fetchAll(PDO::FETCH_ASSOC));
+    echo json_encode($stmt->fetchAll());
 
 } catch (PDOException $e) {
+    error_log("Deals error: " . $e->getMessage());
     http_response_code(500);
     echo json_encode(["error" => "Could not load deals"]);
 }

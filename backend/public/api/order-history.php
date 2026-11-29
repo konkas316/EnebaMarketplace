@@ -2,14 +2,8 @@
 <?php
 
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
 
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-    exit;
-}
-
+require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
 $data = json_decode(file_get_contents("php://input"), true);
@@ -32,8 +26,8 @@ try {
             oi.seller_name,
             oi.purchase_price,
             oi.digital_key
-        FROM dbo.orders o
-        INNER JOIN dbo.order_items oi
+        FROM orders o
+        INNER JOIN order_items oi
             ON o.id = oi.order_id
         WHERE o.user_id = :user_id
         ORDER BY o.created_at DESC, o.id DESC
@@ -42,7 +36,7 @@ try {
     $stmt = $connection->prepare($sql);
     $stmt->execute([":user_id" => $userId]);
 
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $stmt->fetchAll();
 
     $orders = [];
 
@@ -72,6 +66,7 @@ try {
     ]);
 
 } catch (PDOException $e) {
+    error_log("Order history error: " . $e->getMessage());
     http_response_code(500);
     echo json_encode([
         "message" => "Could not load order history"
