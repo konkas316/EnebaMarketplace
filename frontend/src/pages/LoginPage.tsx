@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { User } from "../App";
+import { API_BASE_URL } from "../config";
 
 type LoginPageProps = {
   onLogin: (user: User) => void;
@@ -15,7 +16,7 @@ function LoginPage({ onLogin }: LoginPageProps) {
 
   const handleLogin = async () => {
     try {
-      const response = await fetch("http://localhost:8000/api/login.php", {
+      const response = await fetch(`${API_BASE_URL}/api/login.php`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
