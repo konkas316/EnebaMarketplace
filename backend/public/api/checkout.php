@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
 $connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$connection->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
 $data = json_decode(file_get_contents("php://input"), true);
 
@@ -19,47 +20,24 @@ if ($userId <= 0 || empty($items)) {
     exit;
 }
 
-function generateKey() {
+function generateKey(): string {
     return strtoupper(bin2hex(random_bytes(2))) . "-" .
            strtoupper(bin2hex(random_bytes(2))) . "-" .
            strtoupper(bin2hex(random_bytes(2)));
 }
 
-function executeChecked(PDO $connection, string $sql, array $params, string $step) {
-    $stmt = $connection->prepare($sql);
-
-    if ($stmt === false) {
-        throw new RuntimeException(
-            $step . " prepare failed: " .
-            json_encode($connection->errorInfo())
-        );
-    }
-
-    $result = $stmt->execute($params);
-
-    if ($result === false) {
-        throw new RuntimeException(
-            $step . " execute failed: " .
-            json_encode($stmt->errorInfo())
-        );
-    }
-
-    return $stmt;
-}
-
 $checkoutStep = "Starting checkout";
 
 try {
-    $checkoutStep = "Beginning transaction";
-    $connection->beginTransaction();
+    // STEP 1: Look up all offers BEFORE starting a transaction.
 
     $total = 0;
     $purchasedItems = [];
 
     foreach ($items as $index => $item) {
-        $checkoutStep = "Offer lookup for cart item " . ($index + 1);
+        $checkoutStep = "Offer lookup for item " . ($index + 1);
 
-        $sql = "
+        $stmt = $connection->prepare("
             SELECT o.id, o.price, p.title, s.name AS seller
             FROM offers o
             INNER JOIN products p ON o.product_id = p.id
@@ -68,53 +46,55 @@ try {
               AND s.name = :seller
               AND o.stock > 0
             LIMIT 1
-        ";
+        ");
 
-        $stmt = executeChecked(
-            $connection,
-            $sql,
-            [
-                ":title" => $item["title"],
-                ":seller" => $item["seller"]
-            ],
-            $checkoutStep
-        );
+        $stmt->execute([
+            ":title" => $item["title"],
+            ":seller" => $item["seller"]
+        ]);
 
         $offer = $stmt->fetch();
 
         if (!$offer) {
             throw new Exception(
-                "Product offer not found: " .
+                "Offer not found: " .
                 $item["title"] . " / " . $item["seller"]
             );
         }
 
-        $total += (float)$offer["price"];
+        $price = (float)$offer["price"];
+        $total += $price;
 
         $purchasedItems[] = [
-            "offer_id" => $offer["id"],
+            "offer_id" => (int)$offer["id"],
             "title" => $offer["title"],
             "seller" => $offer["seller"],
-            "price" => (float)$offer["price"],
+            "price" => $price,
             "key" => generateKey()
         ];
     }
 
+    error_log("CHECKOUT DEBUG: All offer lookups completed");
+
+    // STEP 2: Start transaction only for database writes.
+
+    $checkoutStep = "Beginning transaction";
+    $connection->beginTransaction();
+
+    // STEP 3: Create order.
+
     $checkoutStep = "Orders INSERT";
 
-    $stmt = executeChecked(
-        $connection,
-        "
-            INSERT INTO orders (user_id, total_amount)
-            VALUES (:user_id, :total)
-            RETURNING id
-        ",
-        [
-            ":user_id" => $userId,
-            ":total" => $total
-        ],
-        $checkoutStep
-    );
+    $stmt = $connection->prepare("
+        INSERT INTO orders (user_id, total_amount)
+        VALUES (:user_id, :total)
+        RETURNING id
+    ");
+
+    $stmt->execute([
+        ":user_id" => $userId,
+        ":total" => $total
+    ]);
 
     $orderId = $stmt->fetchColumn();
 
@@ -122,28 +102,33 @@ try {
         throw new RuntimeException("Order ID was not returned");
     }
 
+    error_log("CHECKOUT DEBUG: Order created, ID = " . $orderId);
+
+    // STEP 4: Create order items.
+
     foreach ($purchasedItems as $index => $item) {
         $checkoutStep = "Order items INSERT for item " . ($index + 1);
 
-        executeChecked(
-            $connection,
-            "
-                INSERT INTO order_items
-                (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
-                VALUES
-                (:order_id, :offer_id, :title, :seller, :price, :digital_key)
-            ",
-            [
-                ":order_id" => $orderId,
-                ":offer_id" => $item["offer_id"],
-                ":title" => $item["title"],
-                ":seller" => $item["seller"],
-                ":price" => $item["price"],
-                ":digital_key" => $item["key"]
-            ],
-            $checkoutStep
-        );
+        $stmt = $connection->prepare("
+            INSERT INTO order_items
+            (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
+            VALUES
+            (:order_id, :offer_id, :title, :seller, :price, :digital_key)
+        ");
+
+        $stmt->execute([
+            ":order_id" => $orderId,
+            ":offer_id" => $item["offer_id"],
+            ":title" => $item["title"],
+            ":seller" => $item["seller"],
+            ":price" => $item["price"],
+            ":digital_key" => $item["key"]
+        ]);
+
+        error_log("CHECKOUT DEBUG: Order item " . ($index + 1) . " inserted");
     }
+
+    // STEP 5: Commit.
 
     $checkoutStep = "Committing transaction";
     $connection->commit();
@@ -156,12 +141,12 @@ try {
     ]);
 
 } catch (Throwable $e) {
-    error_log("Checkout failed at: " . $checkoutStep);
-    error_log("Checkout error class: " . get_class($e));
-    error_log("Checkout error message: " . $e->getMessage());
+
+    error_log("CHECKOUT FAILED AT: " . $checkoutStep);
+    error_log("CHECKOUT ERROR: " . $e->getMessage());
 
     if ($e instanceof PDOException) {
-        error_log("Checkout PDO details: " . json_encode($e->errorInfo));
+        error_log("CHECKOUT PDO DETAILS: " . json_encode($e->errorInfo));
     }
 
     if ($connection->inTransaction()) {
