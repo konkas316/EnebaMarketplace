@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useLocation, Link } from "react-router-dom";
 import { API_BASE_URL } from "../config";
 
 type ProductPageProps = {
@@ -34,13 +34,17 @@ type Product = {
   title: string;
   slug: string;
   platform: string;
-  region: string;
   description: string;
   offers: SellerOffer[];
 };
 
 function ProductPage({ addToCart }: ProductPageProps) {
   const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+
+  // Read the selected region from the URL.
+  const selectedRegion =
+    new URLSearchParams(location.search).get("region") ?? "All regions";
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -97,7 +101,6 @@ function ProductPage({ addToCart }: ProductPageProps) {
             title: displayTitle,
             slug: firstRow.slug,
             platform: firstRow.platform,
-            region: "Global",
             description: firstRow.description,
             offers,
           });
@@ -145,8 +148,14 @@ function ProductPage({ addToCart }: ProductPageProps) {
     );
   }
 
+  // Show only offers that have stock and match the selected region.
   const availableOffers = product.offers
-    .filter((offer) => offer.stock > 0)
+    .filter(
+      (offer) =>
+        offer.stock > 0 &&
+        (selectedRegion === "All regions" ||
+          offer.region === selectedRegion)
+    )
     .sort((a, b) => a.price - b.price);
 
   const cheapestOffer = availableOffers[0];
@@ -170,7 +179,7 @@ function ProductPage({ addToCart }: ProductPageProps) {
       </p>
 
       <p>
-        <strong>Region:</strong> {product.region}
+        <strong>Selected region:</strong> {selectedRegion}
       </p>
 
       <p style={{ marginBottom: "30px" }}>
@@ -293,7 +302,9 @@ function ProductPage({ addToCart }: ProductPageProps) {
           })}
         </div>
       ) : (
-        <p>No offers currently available.</p>
+        <p>
+          No offers currently available for {selectedRegion}.
+        </p>
       )}
 
       <style>
