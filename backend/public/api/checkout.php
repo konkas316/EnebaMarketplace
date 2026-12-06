@@ -33,7 +33,7 @@ try {
     $purchasedItems = [];
 
     foreach ($items as $item) {
-        $checkoutStep = "Looking up offer";
+        $checkoutStep = "Preparing offer lookup";
 
         $sql = "
             SELECT o.id, o.price, p.title, s.name AS seller
@@ -47,6 +47,9 @@ try {
         ";
 
         $stmt = $connection->prepare($sql);
+
+        $checkoutStep = "Executing offer lookup";
+
         $stmt->execute([
             ":title" => $item["title"],
             ":seller" => $item["seller"]
@@ -69,13 +72,15 @@ try {
         ];
     }
 
-    $checkoutStep = "Inserting order";
+    $checkoutStep = "Preparing orders INSERT";
 
     $stmt = $connection->prepare("
         INSERT INTO orders (user_id, total_amount)
         VALUES (:user_id, :total)
         RETURNING id
     ");
+
+    $checkoutStep = "Executing orders INSERT";
 
     $stmt->execute([
         ":user_id" => $userId,
@@ -85,7 +90,7 @@ try {
     $orderId = $stmt->fetchColumn();
 
     foreach ($purchasedItems as $item) {
-        $checkoutStep = "Inserting order item";
+        $checkoutStep = "Preparing order_items INSERT";
 
         $stmt = $connection->prepare("
             INSERT INTO order_items
@@ -93,6 +98,8 @@ try {
             VALUES
             (:order_id, :offer_id, :title, :seller, :price, :digital_key)
         ");
+
+        $checkoutStep = "Executing order_items INSERT";
 
         $stmt->execute([
             ":order_id" => $orderId,
@@ -105,6 +112,7 @@ try {
     }
 
     $checkoutStep = "Committing transaction";
+
     $connection->commit();
 
     echo json_encode([
