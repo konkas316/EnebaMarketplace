@@ -6,6 +6,8 @@ header("Content-Type: application/json");
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
+$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
 $data = json_decode(file_get_contents("php://input"), true);
 
 $userId = (int)($data["user_id"] ?? 0);
@@ -23,6 +25,28 @@ function generateKey() {
            strtoupper(bin2hex(random_bytes(2)));
 }
 
+function executeChecked(PDO $connection, string $sql, array $params, string $step) {
+    $stmt = $connection->prepare($sql);
+
+    if ($stmt === false) {
+        throw new RuntimeException(
+            $step . " prepare failed: " .
+            json_encode($connection->errorInfo())
+        );
+    }
+
+    $result = $stmt->execute($params);
+
+    if ($result === false) {
+        throw new RuntimeException(
+            $step . " execute failed: " .
+            json_encode($stmt->errorInfo())
+        );
+    }
+
+    return $stmt;
+}
+
 $checkoutStep = "Starting checkout";
 
 try {
@@ -32,8 +56,8 @@ try {
     $total = 0;
     $purchasedItems = [];
 
-    foreach ($items as $item) {
-        $checkoutStep = "Preparing offer lookup";
+    foreach ($items as $index => $item) {
+        $checkoutStep = "Offer lookup for cart item " . ($index + 1);
 
         $sql = "
             SELECT o.id, o.price, p.title, s.name AS seller
@@ -46,19 +70,23 @@ try {
             LIMIT 1
         ";
 
-        $stmt = $connection->prepare($sql);
-
-        $checkoutStep = "Executing offer lookup";
-
-        $stmt->execute([
-            ":title" => $item["title"],
-            ":seller" => $item["seller"]
-        ]);
+        $stmt = executeChecked(
+            $connection,
+            $sql,
+            [
+                ":title" => $item["title"],
+                ":seller" => $item["seller"]
+            ],
+            $checkoutStep
+        );
 
         $offer = $stmt->fetch();
 
         if (!$offer) {
-            throw new Exception("Product offer not found");
+            throw new Exception(
+                "Product offer not found: " .
+                $item["title"] . " / " . $item["seller"]
+            );
         }
 
         $total += (float)$offer["price"];
@@ -72,47 +100,52 @@ try {
         ];
     }
 
-    $checkoutStep = "Preparing orders INSERT";
+    $checkoutStep = "Orders INSERT";
 
-    $stmt = $connection->prepare("
-        INSERT INTO orders (user_id, total_amount)
-        VALUES (:user_id, :total)
-        RETURNING id
-    ");
-
-    $checkoutStep = "Executing orders INSERT";
-
-    $stmt->execute([
-        ":user_id" => $userId,
-        ":total" => $total
-    ]);
+    $stmt = executeChecked(
+        $connection,
+        "
+            INSERT INTO orders (user_id, total_amount)
+            VALUES (:user_id, :total)
+            RETURNING id
+        ",
+        [
+            ":user_id" => $userId,
+            ":total" => $total
+        ],
+        $checkoutStep
+    );
 
     $orderId = $stmt->fetchColumn();
 
-    foreach ($purchasedItems as $item) {
-        $checkoutStep = "Preparing order_items INSERT";
+    if (!$orderId) {
+        throw new RuntimeException("Order ID was not returned");
+    }
 
-        $stmt = $connection->prepare("
-            INSERT INTO order_items
-            (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
-            VALUES
-            (:order_id, :offer_id, :title, :seller, :price, :digital_key)
-        ");
+    foreach ($purchasedItems as $index => $item) {
+        $checkoutStep = "Order items INSERT for item " . ($index + 1);
 
-        $checkoutStep = "Executing order_items INSERT";
-
-        $stmt->execute([
-            ":order_id" => $orderId,
-            ":offer_id" => $item["offer_id"],
-            ":title" => $item["title"],
-            ":seller" => $item["seller"],
-            ":price" => $item["price"],
-            ":digital_key" => $item["key"]
-        ]);
+        executeChecked(
+            $connection,
+            "
+                INSERT INTO order_items
+                (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
+                VALUES
+                (:order_id, :offer_id, :title, :seller, :price, :digital_key)
+            ",
+            [
+                ":order_id" => $orderId,
+                ":offer_id" => $item["offer_id"],
+                ":title" => $item["title"],
+                ":seller" => $item["seller"],
+                ":price" => $item["price"],
+                ":digital_key" => $item["key"]
+            ],
+            $checkoutStep
+        );
     }
 
     $checkoutStep = "Committing transaction";
-
     $connection->commit();
 
     echo json_encode([
@@ -124,10 +157,11 @@ try {
 
 } catch (Throwable $e) {
     error_log("Checkout failed at: " . $checkoutStep);
-    error_log("Checkout original error: " . $e->getMessage());
+    error_log("Checkout error class: " . get_class($e));
+    error_log("Checkout error message: " . $e->getMessage());
 
     if ($e instanceof PDOException) {
-        error_log("Checkout SQL details: " . json_encode($e->errorInfo));
+        error_log("Checkout PDO details: " . json_encode($e->errorInfo));
     }
 
     if ($connection->inTransaction()) {
@@ -135,5 +169,8 @@ try {
     }
 
     http_response_code(400);
-    echo json_encode(["message" => "Could not complete the order"]);
+
+    echo json_encode([
+        "message" => "Could not complete the order"
+    ]);
 }
