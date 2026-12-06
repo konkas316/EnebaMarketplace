@@ -6,9 +6,6 @@ header("Content-Type: application/json");
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/database.php';
 
-$connection->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$connection->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-
 $data = json_decode(file_get_contents("php://input"), true);
 
 $userId = (int)($data["user_id"] ?? 0);
@@ -20,24 +17,20 @@ if ($userId <= 0 || empty($items)) {
     exit;
 }
 
-function generateKey(): string {
+function generateKey() {
     return strtoupper(bin2hex(random_bytes(2))) . "-" .
            strtoupper(bin2hex(random_bytes(2))) . "-" .
            strtoupper(bin2hex(random_bytes(2)));
 }
 
-$checkoutStep = "Starting checkout";
-
 try {
-    // STEP 1: Look up all offers BEFORE starting a transaction.
+    $connection->beginTransaction();
 
     $total = 0;
     $purchasedItems = [];
 
-    foreach ($items as $index => $item) {
-        $checkoutStep = "Offer lookup for item " . ($index + 1);
-
-        $stmt = $connection->prepare("
+    foreach ($items as $item) {
+        $sql = "
             SELECT o.id, o.price, p.title, s.name AS seller
             FROM offers o
             INNER JOIN products p ON o.product_id = p.id
@@ -46,8 +39,9 @@ try {
               AND s.name = :seller
               AND o.stock > 0
             LIMIT 1
-        ");
+        ";
 
+        $stmt = $connection->prepare($sql);
         $stmt->execute([
             ":title" => $item["title"],
             ":seller" => $item["seller"]
@@ -56,34 +50,19 @@ try {
         $offer = $stmt->fetch();
 
         if (!$offer) {
-            throw new Exception(
-                "Offer not found: " .
-                $item["title"] . " / " . $item["seller"]
-            );
+            throw new Exception("Product offer not found");
         }
 
-        $price = (float)$offer["price"];
-        $total += $price;
+        $total += (float)$offer["price"];
 
         $purchasedItems[] = [
-            "offer_id" => (int)$offer["id"],
+            "offer_id" => $offer["id"],
             "title" => $offer["title"],
             "seller" => $offer["seller"],
-            "price" => $price,
+            "price" => (float)$offer["price"],
             "key" => generateKey()
         ];
     }
-
-    error_log("CHECKOUT DEBUG: All offer lookups completed");
-
-    // STEP 2: Start transaction only for database writes.
-
-    $checkoutStep = "Beginning transaction";
-    $connection->beginTransaction();
-
-    // STEP 3: Create order.
-
-    $checkoutStep = "Orders INSERT";
 
     $stmt = $connection->prepare("
         INSERT INTO orders (user_id, total_amount)
@@ -98,17 +77,7 @@ try {
 
     $orderId = $stmt->fetchColumn();
 
-    if (!$orderId) {
-        throw new RuntimeException("Order ID was not returned");
-    }
-
-    error_log("CHECKOUT DEBUG: Order created, ID = " . $orderId);
-
-    // STEP 4: Create order items.
-
-    foreach ($purchasedItems as $index => $item) {
-        $checkoutStep = "Order items INSERT for item " . ($index + 1);
-
+    foreach ($purchasedItems as $item) {
         $stmt = $connection->prepare("
             INSERT INTO order_items
             (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
@@ -124,13 +93,8 @@ try {
             ":price" => $item["price"],
             ":digital_key" => $item["key"]
         ]);
-
-        error_log("CHECKOUT DEBUG: Order item " . ($index + 1) . " inserted");
     }
 
-    // STEP 5: Commit.
-
-    $checkoutStep = "Committing transaction";
     $connection->commit();
 
     echo json_encode([
@@ -141,21 +105,12 @@ try {
     ]);
 
 } catch (Throwable $e) {
-
-    error_log("CHECKOUT FAILED AT: " . $checkoutStep);
-    error_log("CHECKOUT ERROR: " . $e->getMessage());
-
-    if ($e instanceof PDOException) {
-        error_log("CHECKOUT PDO DETAILS: " . json_encode($e->errorInfo));
-    }
-
     if ($connection->inTransaction()) {
         $connection->rollBack();
     }
 
-    http_response_code(400);
+    error_log("Checkout error: " . $e->getMessage());
 
-    echo json_encode([
-        "message" => "Could not complete the order"
-    ]);
+    http_response_code(400);
+    echo json_encode(["message" => "Could not complete the order"]);
 }
