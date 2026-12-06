@@ -13,7 +13,7 @@ function CartPage({
   clearCart,
 }: CartPageProps) {
   const total = cartItems.reduce((sum, item) => {
-    return sum + (parseFloat(item.price.replace(/[^\d.]/g, "")) || 0);
+    return sum + (parseFloat(String(item.price).replace(/[^\d.]/g, "")) || 0);
   }, 0);
 
   return (
