@@ -1,12 +1,16 @@
 
+
 <?php
 
-$allowedOrigin = getenv('FRONTEND_URL') ?: 'http://localhost:5173';
+$allowedOrigins = [
+    getenv('FRONTEND_URL') ?: 'https://eneba-marketplace-six.vercel.app',
+    'http://localhost:5173',
+];
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 
-if ($origin === $allowedOrigin) {
-    header("Access-Control-Allow-Origin: $allowedOrigin");
+if (in_array($origin, $allowedOrigins, true)) {
+    header("Access-Control-Allow-Origin: $origin");
 }
 
 header("Vary: Origin");
