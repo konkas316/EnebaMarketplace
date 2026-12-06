@@ -16,8 +16,8 @@ type PurchasedItem = {
   key: string;
 };
 
-function getPrice(price: string): number {
-  return parseFloat(price.replace(/[^\d.]/g, "")) || 0;
+function getPrice(price: string | number): number {
+  return parseFloat(String(price).replace(/[^\d.]/g, "")) || 0;
 }
 
 function CheckoutPage({ cartItems, clearCart }: CheckoutPageProps) {
