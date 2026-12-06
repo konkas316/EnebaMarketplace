@@ -110,6 +110,7 @@ try {
     }
 
     error_log("Checkout error: " . $e->getMessage());
+    error_log("Checkout error details: " . json_encode($e instanceof PDOException ? $e->errorInfo : null));
 
     http_response_code(400);
     echo json_encode(["message" => "Could not complete the order"]);
