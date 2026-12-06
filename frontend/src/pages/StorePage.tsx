@@ -201,6 +201,10 @@ function StorePage() {
     setSortBy("default");
   };
 
+  // Pass the currently selected region to the product page.
+  const getProductUrl = (slug: string) =>
+    `/product/${slug}?region=${encodeURIComponent(regionFilter)}`;
+
   return (
     <div style={{ padding: "20px" }}>
       <h2>Store</h2>
@@ -308,7 +312,7 @@ function StorePage() {
               }}
             >
               <h3>
-                <Link to={`/product/${game.slug}`}>
+                <Link to={getProductUrl(game.slug)}>
                   {game.title}
                 </Link>
               </h3>
@@ -326,7 +330,7 @@ function StorePage() {
                     {game.availableOffers.length !== 1 ? "s" : ""} available
                   </p>
 
-                  <Link to={`/product/${game.slug}`}>
+                  <Link to={getProductUrl(game.slug)}>
                     <button>View Offers</button>
                   </Link>
                 </>
