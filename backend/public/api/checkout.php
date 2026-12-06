@@ -23,13 +23,18 @@ function generateKey() {
            strtoupper(bin2hex(random_bytes(2)));
 }
 
+$checkoutStep = "Starting checkout";
+
 try {
+    $checkoutStep = "Beginning transaction";
     $connection->beginTransaction();
 
     $total = 0;
     $purchasedItems = [];
 
     foreach ($items as $item) {
+        $checkoutStep = "Looking up offer";
+
         $sql = "
             SELECT o.id, o.price, p.title, s.name AS seller
             FROM offers o
@@ -64,6 +69,8 @@ try {
         ];
     }
 
+    $checkoutStep = "Inserting order";
+
     $stmt = $connection->prepare("
         INSERT INTO orders (user_id, total_amount)
         VALUES (:user_id, :total)
@@ -78,6 +85,8 @@ try {
     $orderId = $stmt->fetchColumn();
 
     foreach ($purchasedItems as $item) {
+        $checkoutStep = "Inserting order item";
+
         $stmt = $connection->prepare("
             INSERT INTO order_items
             (order_id, offer_id, product_title, seller_name, purchase_price, digital_key)
@@ -95,6 +104,7 @@ try {
         ]);
     }
 
+    $checkoutStep = "Committing transaction";
     $connection->commit();
 
     echo json_encode([
@@ -105,12 +115,16 @@ try {
     ]);
 
 } catch (Throwable $e) {
+    error_log("Checkout failed at: " . $checkoutStep);
+    error_log("Checkout original error: " . $e->getMessage());
+
+    if ($e instanceof PDOException) {
+        error_log("Checkout SQL details: " . json_encode($e->errorInfo));
+    }
+
     if ($connection->inTransaction()) {
         $connection->rollBack();
     }
-
-    error_log("Checkout error: " . $e->getMessage());
-    error_log("Checkout error details: " . json_encode($e instanceof PDOException ? $e->errorInfo : null));
 
     http_response_code(400);
     echo json_encode(["message" => "Could not complete the order"]);
