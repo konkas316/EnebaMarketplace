@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/env.php';
+
 $allowedOrigins = [
     getenv('FRONTEND_URL') ?: 'https://eneba-marketplace-six.vercel.app',
     'http://localhost:5173',
