@@ -1,6 +1,6 @@
 # Eneba Marketplace
 
-A digital game marketplace built as an internship project. Users can browse games, compare seller offers, add products to a cart, complete purchases and view their order history.
+A digital game marketplace built as an internship project. Users can browse games, compare seller offers, add products to a cart, complete the checkout flow and view their order history.
 
 ## Live Website
 
@@ -41,6 +41,7 @@ The frontend communicates with the backend through HTTP requests. The backend ha
 ## Main Features
 
 - User registration and login
+- Password reset by email using secure, time-limited reset tokens
 - Browse available games
 - View products and seller offers
 - Compare prices between sellers
@@ -49,32 +50,38 @@ The frontend communicates with the backend through HTTP requests. The backend ha
 - Generated digital keys for purchased games
 - Order history and purchase details
 
-*Note: Digital keys are currently generated for demonstration purposes.*
+**Project limitations:** No external payment provider is integrated. Checkout and order creation are part of the project demonstration. Digital keys are generated for demonstration purposes and are not real game keys.
 
 ## Project Structure
 
 ```text
 EnebaMarketplace/
-│
 ├── backend/
 │   ├── config/
 │   │   ├── cors.php
-│   │   └── database.php
-│   │
+│   │   ├── database.php
+│   │   ├── env.php
+│   │   └── brevo.php
 │   └── public/
 │       └── api/
-│
+│           ├── request-password-reset.php
+│           └── reset-password.php
 ├── frontend/
 │   ├── src/
-│   ├── public/
+│   │   ├── pages/
+│   │   │   ├── ForgotPasswordPage.tsx
+│   │   │   └── ResetPasswordPage.tsx
+│   │   ├── public/
+│   │   └── App.tsx
 │   ├── package.json
 │   └── .env.local
-│
 ├── .gitignore
 ├── README.md
 ├── AI-Usage-Log.md
 └── EnebaMarketplace.code-workspace
 ```
+
+*The structure above highlights the main application and password-reset files; other API endpoints and frontend components are omitted for readability.*
 
 ## Local Development
 
@@ -82,12 +89,13 @@ EnebaMarketplace/
 
 ```bash
 git clone https://github.com/konkas316/EnebaMarketplace.git
+cd EnebaMarketplace
 ```
 
 ### 2. Start the frontend
 
 ```bash
-cd EnebaMarketplace/frontend
+cd frontend
 npm install
 ```
 
@@ -109,9 +117,7 @@ http://localhost:5173
 
 ### 3. Backend Configuration
 
-The backend uses PHP and PostgreSQL.
-
-Its database connection is configured through environment variables:
+The backend uses PHP and PostgreSQL. Its database connection is configured through environment variables:
 
 - `DB_HOST`
 - `DB_PORT`
@@ -123,7 +129,13 @@ The frontend URL is configured through:
 
 - `FRONTEND_URL`
 
-Never commit database passwords or other sensitive credentials to GitHub.
+Email delivery for password reset is configured through Brevo environment variables:
+
+- `BREVO_API_KEY`
+- `BREVO_SENDER_EMAIL`
+- `BREVO_SENDER_NAME`
+
+Configure these values in the backend hosting environment. Never commit database passwords, API keys, or other sensitive credentials to GitHub.
 
 ## Deployment
 
@@ -132,6 +144,7 @@ The project uses automatic deployment from the GitHub `main` branch.
 - Frontend: Vercel
 - Backend: Render
 - Database: Neon PostgreSQL
+- Password reset emails: Brevo
 
 ## Source Code
 
