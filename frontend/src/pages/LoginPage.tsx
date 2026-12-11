@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { User } from "../App";
 import { API_BASE_URL } from "../config";
 
@@ -61,6 +61,10 @@ function LoginPage({ onLogin }: LoginPageProps) {
       <br /><br />
 
       <button onClick={handleLogin}>Login</button>
+
+      <p>
+        <Link to="/forgot-password">Forgot Password?</Link>
+      </p>
 
       <p>{message}</p>
     </div>

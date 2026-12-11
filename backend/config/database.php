@@ -1,6 +1,5 @@
-
 <?php
-
+require_once __DIR__ . '/env.php';
 $host = getenv('DB_HOST');
 $port = getenv('DB_PORT') ?: '5432';
 $dbname = getenv('DB_NAME');
