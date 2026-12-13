@@ -1,6 +1,5 @@
-
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { User } from "../App";
 import { API_BASE_URL } from "../config";
 
@@ -12,7 +11,10 @@ function LoginPage({ onLogin }: LoginPageProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const registrationSuccess = location.state?.registrationSuccess === true;
 
   const handleLogin = async () => {
     try {
@@ -41,6 +43,12 @@ function LoginPage({ onLogin }: LoginPageProps) {
   return (
     <div style={{ padding: "20px" }}>
       <h2>Login</h2>
+
+      {registrationSuccess && (
+        <p role="status" style={{ color: "green" }}>
+          Your account has been created successfully. Please log in.
+        </p>
+      )}
 
       <input
         type="email"
