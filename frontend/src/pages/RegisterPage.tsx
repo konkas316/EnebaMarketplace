@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../config";
@@ -32,7 +31,7 @@ function RegisterPage() {
       const data = await response.json();
 
       if (response.ok) {
-        navigate("/login");
+        navigate("/login", { state: { registrationSuccess: true } });
         return;
       }
 
