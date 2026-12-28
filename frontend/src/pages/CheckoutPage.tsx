@@ -39,19 +39,10 @@ function CheckoutPage({ cartItems, clearCart }: CheckoutPageProps) {
       return;
     }
 
-    const savedUser = localStorage.getItem("user");
-
-    if (!savedUser) {
-      setMessage("Please log in before checkout.");
-      return;
-    }
-
     setProcessing(true);
     setMessage("Processing your order...");
 
     try {
-      const user = JSON.parse(savedUser);
-
       const response = await fetch(
         `${API_BASE_URL}/api/checkout.php`,
         {
@@ -59,8 +50,8 @@ function CheckoutPage({ cartItems, clearCart }: CheckoutPageProps) {
           headers: {
             "Content-Type": "application/json",
           },
+          credentials: "same-origin",
           body: JSON.stringify({
-            user_id: user.id,
             items: cartItems.map((item) => ({
               title: item.title,
               seller: item.seller,

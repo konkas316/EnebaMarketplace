@@ -99,10 +99,10 @@ cd frontend
 npm install
 ```
 
-Create a `.env.local` file in the frontend directory:
+The frontend calls the API through `/api`. Vite proxies these requests to the Render backend during development. If your backend URL differs, create a `.env.local` file in the frontend directory:
 
 ```env
-VITE_API_BASE_URL=https://enebamarketplace.onrender.com
+API_PROXY_TARGET=https://your-backend.onrender.com
 ```
 
 Start the development server:
@@ -145,6 +145,8 @@ The project uses automatic deployment from the GitHub `main` branch.
 - Backend: Render
 - Database: Neon PostgreSQL
 - Password reset emails: Brevo
+
+Vercel routes `/api/*` requests to the Render backend. This keeps browser API calls on the frontend's origin, allowing the backend to use an HttpOnly, SameSite session cookie without relying on third-party cookies. Set `FRONTEND_URL` in Render to the exact production Vercel origin.
 
 ## Source Code
 
