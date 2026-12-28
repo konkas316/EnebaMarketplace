@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { API_BASE_URL } from "./config";
 import { Navigate, Routes, Route, useNavigate } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
@@ -30,15 +31,37 @@ function App() {
   const navigate = useNavigate();
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const savedUser = localStorage.getItem("user");
-      return savedUser ? JSON.parse(savedUser) : null;
-    } catch {
-      return null;
+  useEffect(() => {
+    let isMounted = true;
+
+    async function restoreSession() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/me.php`, {
+          credentials: "same-origin",
+        });
+
+        if (!response.ok) {
+          if (isMounted) setUser(null);
+          return;
+        }
+
+        const data = await response.json();
+        if (isMounted) setUser(data.user ?? null);
+      } catch {
+        if (isMounted) setUser(null);
+      } finally {
+        if (isMounted) setAuthLoading(false);
+      }
     }
-  });
+
+    restoreSession();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const addToCart = (
     game: string,
@@ -85,15 +108,26 @@ function App() {
   };
 
   const handleLogin = (loggedInUser: User) => {
-    localStorage.setItem("user", JSON.stringify(loggedInUser));
     setUser(loggedInUser);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("user");
-    setUser(null);
-    clearCart();
-    navigate("/");
+  const handleLogout = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/logout.php`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+
+      if (!response.ok) {
+        return;
+      }
+
+      setUser(null);
+      clearCart();
+      navigate("/");
+    } catch {
+      // Keep the current UI session if the server could not confirm logout.
+    }
   };
 
   return (
@@ -107,7 +141,14 @@ function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
 
-        <Route path="/orders" element={<OrderHistoryPage user={user} />} />
+        <Route
+          path="/orders"
+          element={
+            authLoading ? <p>Checking session...</p> :
+            user ? <OrderHistoryPage user={user} /> :
+            <Navigate to="/login" replace />
+          }
+        />
 
         <Route path="/store" element={<StorePage />} />
 
@@ -130,6 +171,7 @@ function App() {
         <Route
           path="/checkout"
           element={
+            authLoading ? <p>Checking session...</p> :
             user ? (
               <CheckoutPage
                 cartItems={cartItems}

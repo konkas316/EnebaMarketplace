@@ -36,8 +36,6 @@ function OrderHistoryPage({ user }: OrderHistoryPageProps) {
       return;
     }
 
-    const userId = user.id;
-
     async function fetchOrders() {
       try {
         const response = await fetch(
@@ -47,7 +45,7 @@ function OrderHistoryPage({ user }: OrderHistoryPageProps) {
             headers: {
               "Content-Type": "application/json",
             },
-            body: JSON.stringify({ user_id: userId }),
+            credentials: "same-origin",
           }
         );
 
