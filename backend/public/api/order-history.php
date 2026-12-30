@@ -4,7 +4,7 @@ header('Content-Type: application/json');
 
 require_once __DIR__ . '/../../config/cors.php';
 require_once __DIR__ . '/../../config/auth.php';
-requireTrustedOrigin();
+
 require_once __DIR__ . '/../../config/database.php';
 
 $userId = requireAuthenticatedUserId();
