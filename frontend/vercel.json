@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://enebamarketplace.onrender.com/api/:path*"
+      "destination": "https://eneba-marketplace-preview.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
