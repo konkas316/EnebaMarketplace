@@ -4,7 +4,12 @@ import { useParams, useLocation, Link } from "react-router-dom";
 import { API_BASE_URL } from "../config";
 
 type ProductPageProps = {
-  addToCart: (game: string, seller?: string, price?: string) => void;
+  addToCart: (
+    offerId: string,
+    game: string,
+    seller: string,
+    price: string
+  ) => void;
 };
 
 type ApiProductRow = {
@@ -277,6 +282,7 @@ function ProductPage({ addToCart }: ProductPageProps) {
                 <button
                   onClick={() =>
                     addToCart(
+                      offer.id,
                       product.title,
                       offer.seller,
                       `${offer.price.toFixed(2)}€`

@@ -12,7 +12,7 @@ type CheckoutPageProps = {
 type PurchasedItem = {
   title: string;
   seller: string;
-  price: string;
+  price: string | number;
   key: string;
 };
 
@@ -53,8 +53,7 @@ function CheckoutPage({ cartItems, clearCart }: CheckoutPageProps) {
           credentials: "same-origin",
           body: JSON.stringify({
             items: cartItems.map((item) => ({
-              title: item.title,
-              seller: item.seller,
+              offer_id: item.offerId,
             })),
           }),
         }
