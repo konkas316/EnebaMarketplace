@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "./config";
 import { Navigate, Routes, Route, useNavigate } from "react-router-dom";
@@ -16,6 +17,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 export type CartItem = {
   id: string;
+  offerId: string;
   title: string;
   seller: string;
   price: string;
@@ -58,35 +60,29 @@ function App() {
     }
 
     restoreSession();
+
     return () => {
       isMounted = false;
     };
   }, []);
 
   const addToCart = (
+    offerId: string,
     game: string,
-    seller = "GameStore",
-    price?: string
+    seller: string,
+    price: string
   ) => {
-    const defaultPrices: Record<string, string> = {
-      "Cyberpunk 2077": "29.99€",
-      "Elden Ring": "39.99€",
-      "GTA V": "14.99€",
-      "Minecraft": "19.99€",
-      "Baldur's Gate 3": "44.99€",
-      "Helldivers 2": "34.99€",
-    };
-
     const newItem: CartItem = {
       id: crypto.randomUUID(),
+      offerId,
       title: game,
       seller,
-      price: price ?? defaultPrices[game] ?? "0.00€",
+      price,
     };
 
     setCartItems((previousItems) => {
       const alreadyAdded = previousItems.some(
-        (item) => item.title === game
+        (item) => item.offerId === offerId
       );
 
       if (alreadyAdded) {
